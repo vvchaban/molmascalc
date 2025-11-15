@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Molecular Mass Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        input[type="text"]:focus {
+            border-color: #4CAF50;
+            outline: none;
+        }
+        .results {
+            background-color: #f9f9f9;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: white;
+            border-radius: 3px;
+        }
+        .result-label {
+            font-weight: bold;
+            color: #333;
+        }
+        .result-value {
+            font-family: monospace;
+            color: #2E7D32;
+            font-weight: bold;
+        }
+        .error {
+            color: #D32F2F;
+            background-color: #FFEBEE;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .examples {
+            background-color: #E8F5E8;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .examples h3 {
+            margin-top: 0;
+            color: #2E7D32;
+        }
+        .example-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        .example-item {
+            background-color: white;
+            padding: 8px;
+            border-radius: 3px;
+            font-family: monospace;
+            border: 1px solid #ddd;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Molecular Mass Calculator</h1>
+
+        <div style="background-color: #FFF3E0; padding: 15px; border-radius: 5px; margin-bottom: 20px; border-left: 4px solid #FF9800;">
+            <strong>⚠️ Important:</strong> The program understands conventional brackets as multiplication. Represent crystallohydrates as just additional ligands (e.g., CuSO4(H2O)5 instead of CuSO4·5H2O).
+        </div>
+
+        <div class="input-group">
+            <label for="formula">Chemical Formula:</label>
+            <input type="text" id="formula" placeholder="e.g., H2O, NaCl, C6H12O6, (NH4)2SO4, CuSO4(H2O)5" oninput="calculateMass()">
+        </div>
+
+        <button onclick="calculateMass()">Calculate Mass</button>
+
+        <div id="results" class="results" style="display: none;">
+            <div class="result-item">
+                <span class="result-label">Molecular Mass:</span>
+                <span class="result-value" id="molecularMass">0.000</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Mass (kg):</span>
+                <span class="result-value" id="siMass">0.000e-27</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Formula:</span>
+                <span class="result-value" id="parsedFormula">-</span>
+            </div>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div class="examples">
+            <h3>Examples:</h3>
+            <div class="example-list">
+                <div class="example-item">H2O (Water)</div>
+                <div class="example-item">NaCl (Salt)</div>
+                <div class="example-item">C6H12O6 (Glucose)</div>
+                <div class="example-item">(NH4)2SO4 (Ammonium sulfate)</div>
+                <div class="example-item">CuSO4(H2O)5 (Copper sulfate pentahydrate)</div>
+                <div class="example-item">Na2SO4(H2O)10 (Sodium sulfate decahydrate)</div>
+                <div class="example-item">FeSO4(H2O)7 (Iron(II) sulfate heptahydrate)</div>
+                <div class="example-item">[Co(NH3)6]Cl3 (Hexaamminecobalt(III) chloride)</div>
+                <div class="example-item">Ca(OH)2 (Calcium hydroxide)</div>
+                <div class="example-item">Al2(SO4)3 (Aluminum sulfate)</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Atomic masses in u (unified atomic mass units)
+        const atomicMasses = {
+            'H': 1.00794,
+            'He': 4.002602,
+            'Li': 6.941,
+            'Be': 9.012182,
+            'B': 10.811,
+            'C': 12.0107,
+            'N': 14.0067,
+            'O': 15.9994,
+            'F': 18.9984032,
+            'Ne': 20.1797,
+            'Na': 22.989769,
+            'Mg': 24.3050,
+            'Al': 26.981538,
+            'Si': 28.0855,
+            'P': 30.973761,
+            'S': 32.065,
+            'Cl': 35.453,
+            'K': 39.0983,
+            'Ca': 40.078,
+            'Sc': 44.955910,
+            'Ti': 47.867,
+            'V': 50.9415,
+            'Cr': 51.9961,
+            'Mn': 54.938049,
+            'Fe': 55.845,
+            'Co': 58.933200,
+            'Ni': 58.6934,
+            'Cu': 63.546,
+            'Zn': 65.409,
+            'Ga': 69.723,
+            'Ge': 72.64,
+            'As': 74.92160,
+            'Se': 78.96,
+            'Br': 79.904,
+            'Kr': 83.798,
+            'Rb': 85.4678,
+            'Sr': 87.62,
+            'Y': 88.90585,
+            'Zr': 91.224,
+            'Nb': 92.90638,
+            'Mo': 95.94,
+            'Tc': 98.0,
+            'Ru': 101.07,
+            'Rh': 102.90550,
+            'Pd': 106.42,
+            'Ag': 107.8682,
+            'Cd': 112.411,
+            'In': 114.818,
+            'Sn': 118.710,
+            'Sb': 121.760,
+            'Te': 127.60,
+            'I': 126.90447,
+            'Xe': 131.293,
+            'Cs': 132.90545,
+            'Ba': 137.327,
+            'La': 138.9055,
+            'Ce': 140.116,
+            'Pr': 140.90765,
+            'Nd': 144.24,
+            'Pm': 145.0,
+            'Sm': 150.36,
+            'Eu': 151.964,
+            'Gd': 157.25,
+            'Tb': 158.92534,
+            'Dy': 162.500,
+            'Ho': 164.93032,
+            'Er': 167.259,
+            'Tm': 168.93421,
+            'Yb': 173.04,
+            'Lu': 174.967,
+            'Hf': 178.49,
+            'Ta': 180.9479,
+            'W': 183.84,
+            'Re': 186.207,
+            'Os': 190.23,
+            'Ir': 192.217,
+            'Pt': 195.078,
+            'Au': 196.96655,
+            'Hg': 200.59,
+            'Tl': 204.3833,
+            'Pb': 207.2,
+            'Bi': 208.98038,
+            'Po': 209.0,
+            'At': 210.0,
+            'Rn': 222.0,
+            'Fr': 223.0,
+            'Ra': 226.0,
+            'Ac': 227.0,
+            'Th': 232.0381,
+            'Pa': 231.03588,
+            'U': 238.02891,
+            'Np': 237.0,
+            'Pu': 244.0,
+            'Am': 243.0,
+            'Cm': 247.0,
+            'Bk': 247.0,
+            'Cf': 251.0,
+            'Es': 252.0,
+            'Fm': 257.0,
+            'Md': 258.0,
+            'No': 259.0,
+            'Lr': 262.0,
+            'Rf': 267.0,
+            'Db': 268.0,
+            'Sg': 271.0,
+            'Bh': 272.0,
+            'Hs': 270.0,
+            'Mt': 276.0,
+            'Ds': 281.0,
+            'Rg': 280.0,
+            'Cn': 285.0,
+            'Nh': 284.0,
+            'Fl': 289.0,
+            'Mc': 288.0,
+            'Lv': 293.0,
+            'Ts': 294.0,
+            'Og': 294.0
+        };
+
+        // Avogadro's number
+        const AVOGADRO = 6.02214076e23;
+
+        // Convert u to kg
+        const U_TO_KG = 1.66053906660e-27;
+
+        function calculateMass() {
+            const formula = document.getElementById('formula').value.trim();
+            if (!formula) {
+                hideResults();
+                return;
+            }
+
+            try {
+                const result = parseFormula(formula);
+                const molecularMass = result.mass;
+                const siMass = molecularMass * U_TO_KG;
+
+                document.getElementById('molecularMass').textContent = molecularMass.toFixed(3);
+                document.getElementById('siMass').textContent = siMass.toExponential(3);
+                document.getElementById('parsedFormula').textContent = result.parsedFormula;
+
+                document.getElementById('results').style.display = 'block';
+                document.getElementById('error').style.display = 'none';
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        function parseFormula(formula) {
+            // Remove spaces
+            formula = formula.replace(/\s/g, '');
+
+            // Parse the formula directly
+            let result = parseComplexFormula(formula);
+
+            return {
+                mass: result.mass,
+                parsedFormula: result.parsedFormula
+            };
+        }
+
+        function parseComplexFormula(formula) {
+            let result = { mass: 0, parsedFormula: '' };
+            let i = 0;
+
+            while (i < formula.length) {
+                if (formula[i] === '(' || formula[i] === '[') {
+                    // Parse bracketed group
+                    let bracketResult = parseBracketedGroup(formula, i);
+                    result.mass += bracketResult.mass;
+                    result.parsedFormula += bracketResult.parsedFormula;
+                    i = bracketResult.newIndex;
+                } else {
+                    // Parse element
+                    let elementResult = parseElement(formula, i);
+                    result.mass += elementResult.mass;
+                    result.parsedFormula += elementResult.parsedFormula;
+                    i = elementResult.newIndex;
+                }
+            }
+
+            return result;
+        }
+
+        function parseBracketedGroup(formula, startIndex) {
+            let bracketChar = formula[startIndex];
+            let endBracketChar = bracketChar === '(' ? ')' : ']';
+            let bracketCount = 1;
+            let i = startIndex + 1;
+            let groupFormula = '';
+
+            // Find the matching closing bracket
+            while (i < formula.length && bracketCount > 0) {
+                if (formula[i] === bracketChar) {
+                    bracketCount++;
+                } else if (formula[i] === endBracketChar) {
+                    bracketCount--;
+                }
+
+                if (bracketCount > 0) {
+                    groupFormula += formula[i];
+                }
+                i++;
+            }
+
+            if (bracketCount > 0) {
+                throw new Error('Unmatched bracket in formula');
+            }
+
+            // Parse the multiplier after the bracket
+            let multiplier = 1;
+            let multiplierStr = '';
+
+            while (i < formula.length && /\d/.test(formula[i])) {
+                multiplierStr += formula[i];
+                i++;
+            }
+
+            if (multiplierStr) {
+                multiplier = parseInt(multiplierStr);
+            }
+
+            // Parse the group formula
+            let groupResult = parseComplexFormula(groupFormula);
+            let totalMass = groupResult.mass * multiplier;
+            let parsedFormula = bracketChar + groupResult.parsedFormula + endBracketChar;
+            if (multiplier > 1) {
+                parsedFormula += multiplier;
+            }
+
+            return {
+                mass: totalMass,
+                parsedFormula: parsedFormula,
+                newIndex: i
+            };
+        }
+
+        function parseElement(formula, startIndex) {
+            // Parse element symbol (1-2 letters)
+            let element = formula[startIndex];
+            let i = startIndex + 1;
+
+            if (i < formula.length && formula[i].match(/[a-z]/)) {
+                element += formula[i];
+                i++;
+            }
+
+            // Check if element exists
+            if (!atomicMasses[element]) {
+                throw new Error(`Unknown element: ${element}`);
+            }
+
+            // Parse number after element
+            let number = 1;
+            let numberStr = '';
+
+            while (i < formula.length && /\d/.test(formula[i])) {
+                numberStr += formula[i];
+                i++;
+            }
+
+            if (numberStr) {
+                number = parseInt(numberStr);
+            }
+
+            let mass = atomicMasses[element] * number;
+            let parsedFormula = element;
+            if (number > 1) {
+                parsedFormula += number;
+            }
+
+            return {
+                mass: mass,
+                parsedFormula: parsedFormula,
+                newIndex: i
+            };
+        }
+
+        function showError(message) {
+            document.getElementById('error').textContent = message;
+            document.getElementById('error').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+        }
+
+        function hideResults() {
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+        }
+
+        // Auto-calculate on page load if there's a formula
+        document.addEventListener('DOMContentLoaded', function() {
+            const formulaInput = document.getElementById('formula');
+            if (formulaInput.value) {
+                calculateMass();
+            }
+        });
+    </script>
+</body>
+</html>
